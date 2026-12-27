@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% block content %}
+<h1 class="display-4 mb-0">{{ cgpa }} <small class="fs-5">CGPA</small></h1>
+<p>{{ percentage }}% equivalent, {{ credits }} credits, {{ backlogs }} backlog(s)</p>
+<canvas id="trend" height="90" aria-label="SGPA and CGPA by semester"></canvas>
+
+<section class="no-print my-4"><h2 class="h4">{% if editing %}Edit subject{% else %}Add subject{% endif %}</h2>
+<form method="post" class="d-flex flex-wrap gap-3 align-items-end">{% csrf_token %}{{ form.non_field_errors }}
+{% for f in form %}<div>{{ f.label_tag }}<br>{{ f }}{{ f.errors }}</div>{% endfor %}
+<button class="btn btn-primary">Save subject</button></form></section>
+
+{% for sem in semesters %}<h2 class="h4 mt-4">Semester {{ sem.number }}: SGPA {{ sem.sgpa }}</h2>
+<div class="table-responsive"><table class="table table-sm align-middle"><tr><th>Subject</th><th>Credits</th><th>Grade</th><th class="no-print">Actions</th></tr>
+{% for s in sem.rows %}<tr><td>{{ s.name }}</td><td>{{ s.credits }}</td><td>{{ s.grade }}</td><td class="no-print">
+<a class="btn btn-sm btn-link" href="{% url 'edit' s.pk %}">Edit</a>
+<form class="d-inline" method="post" action="{% url 'delete' s.pk %}" onsubmit="return confirm('Delete this subject?')">{% csrf_token %}<button class="btn btn-sm btn-link text-danger">Delete</button></form>
+</td></tr>{% endfor %}</table></div>
+{% empty %}<p>No subjects yet. Add one above or import a CSV below.</p>{% endfor %}
+
+<section class="no-print my-4"><h2 class="h4">Target planner</h2>
+<form class="d-flex flex-wrap gap-3 align-items-end">{% for f in target %}<div>{{ f.label_tag }}<br>{{ f }}{{ f.errors }}</div>{% endfor %}
+<button class="btn btn-outline-primary">Calculate</button></form>
+{% if needed is not None %}<p class="mt-2">{% if needed > 10 %}Not reachable: you would need {{ needed }}.{% elif needed <= 0 %}You already have enough points for this target.{% else %}Average at least <strong>{{ needed }}</strong> SGPA over the remaining credits.{% endif %}</p>{% endif %}
+</section>
+
+<section class="no-print d-flex flex-wrap gap-2">
+<button class="btn btn-outline-secondary" onclick="print()">Print or save as PDF</button>
+<a class="btn btn-outline-secondary" href="{% url 'export' %}">Export CSV</a>
+<form method="post" action="{% url 'import' %}" enctype="multipart/form-data" class="d-flex gap-2">{% csrf_token %}
+<input type="file" name="file" accept=".csv" required class="form-control"><button class="btn btn-outline-secondary">Import CSV</button></form></section>
+
+{{ chart|json_script:"chart-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+const d = JSON.parse(document.getElementById("chart-data").textContent);
+new Chart("trend", {type:"line", data:{labels:d.number.map(n=>"Sem "+n),
+  datasets:[{label:"SGPA",data:d.sgpa},{label:"CGPA",data:d.cgpa}]},
+  options:{scales:{y:{min:0,max:10}}}});
+</script>{% endblock %}
