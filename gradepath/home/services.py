@@ -4,6 +4,11 @@ def gpa(subjects):
     credits = sum(s.credits for s in subjects)
     return round(sum(s.points for s in subjects) / credits, 2) if credits else 0
 
+
+def cgpa_to_percentage(cgpa, offset=0.0):
+    return round(min(100, max(0, (cgpa - offset) * 10)), 2)
+
+
 def summary(subjects):
     subjects = list(subjects)
     sems = []
@@ -13,7 +18,7 @@ def summary(subjects):
                      "cgpa": gpa([s for s in subjects if s.semester <= n])})
     cgpa = gpa(subjects)
     return {"semesters": sems, "cgpa": cgpa,
-            "percentage": round(max(cgpa - settings.PERCENT_OFFSET, 0) * 10, 2) if subjects else 0,
+            "percentage": cgpa_to_percentage(cgpa, settings.PERCENT_OFFSET) if subjects else 0,
             "credits": sum(s.credits for s in subjects),
             "backlogs": sum(s.grade == "F" for s in subjects)}
 
