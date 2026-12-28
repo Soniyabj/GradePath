@@ -1,38 +1,139 @@
-{% extends "base.html" %}{% block content %}
-<h1 class="display-4 mb-0">{{ cgpa }} <small class="fs-5">CGPA</small></h1>
-<p>{{ percentage }}% equivalent, {{ credits }} credits, {{ backlogs }} backlog(s)</p>
-<canvas id="trend" height="90" aria-label="SGPA and CGPA by semester"></canvas>
+{% extends "base.html" %}
+{% block content %}
+<div class="gp-hero p-4 p-md-5 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <p class="text-uppercase small fw-semibold mb-2 opacity-75">Academic overview</p>
+            <h1 class="display-4 fw-bold mb-0">{{ cgpa|default:"0" }}</h1>
+            <span class="opacity-75">Overall CGPA</span>
+        </div>
+        <div class="text-md-end">
+            <div class="fs-3 fw-bold">{{ percentage }}%</div>
+            <div class="opacity-75">Current percentage equivalent</div>
+        </div>
+    </div>
+</div>
 
-<section class="no-print my-4"><h2 class="h4">{% if editing %}Edit subject{% else %}Add subject{% endif %}</h2>
-<form method="post" class="d-flex flex-wrap gap-3 align-items-end">{% csrf_token %}{{ form.non_field_errors }}
-{% for f in form %}<div>{{ f.label_tag }}<br>{{ f }}{{ f.errors }}</div>{% endfor %}
-<button class="btn btn-primary">Save subject</button></form></section>
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="gp-card gp-stat p-3 h-100"><div class="gp-muted small">Credits completed</div><div class="fs-3 fw-bold">{{ credits }}</div></div>
+    </div>
+    <div class="col-sm-4">
+        <div class="gp-card gp-stat p-3 h-100"><div class="gp-muted small">Backlogs</div><div class="fs-3 fw-bold">{{ backlogs }}</div></div>
+    </div>
+    <div class="col-sm-4">
+        <div class="gp-card gp-stat p-3 h-100"><div class="gp-muted small">Semesters</div><div class="fs-3 fw-bold">{{ semesters|length }}</div></div>
+    </div>
+</div>
 
-{% for sem in semesters %}<h2 class="h4 mt-4">Semester {{ sem.number }}: SGPA {{ sem.sgpa }}</h2>
-<div class="table-responsive"><table class="table table-sm align-middle"><tr><th>Subject</th><th>Credits</th><th>Grade</th><th class="no-print">Actions</th></tr>
-{% for s in sem.rows %}<tr><td>{{ s.name }}</td><td>{{ s.credits }}</td><td>{{ s.grade }}</td><td class="no-print">
-<a class="btn btn-sm btn-link" href="{% url 'edit' s.pk %}">Edit</a>
-<form class="d-inline" method="post" action="{% url 'delete' s.pk %}" onsubmit="return confirm('Delete this subject?')">{% csrf_token %}<button class="btn btn-sm btn-link text-danger">Delete</button></form>
-</td></tr>{% endfor %}</table></div>
-{% empty %}<p>No subjects yet. Add one above or import a CSV below.</p>{% endfor %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <section class="gp-card p-3 p-md-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h4 mb-0">Progress trend</h2>
+            </div>
+            <canvas id="trend" height="110" aria-label="SGPA and CGPA by semester"></canvas>
+        </section>
 
-<section class="no-print my-4"><h2 class="h4">Target planner</h2>
-<form class="d-flex flex-wrap gap-3 align-items-end">{% for f in target %}<div>{{ f.label_tag }}<br>{{ f }}{{ f.errors }}</div>{% endfor %}
-<button class="btn btn-outline-primary">Calculate</button></form>
-{% if needed is not None %}<p class="mt-2">{% if needed > 10 %}Not reachable: you would need {{ needed }}.{% elif needed <= 0 %}You already have enough points for this target.{% else %}Average at least <strong>{{ needed }}</strong> SGPA over the remaining credits.{% endif %}</p>{% endif %}
-</section>
+        {% for sem in semesters %}
+        <section class="gp-card p-3 p-md-4 mb-4">
+            <h2 class="h4">Semester {{ sem.number }} <span class="badge text-bg-primary ms-2">SGPA {{ sem.sgpa }}</span></h2>
+            <div class="table-responsive">
+                <table class="table gp-table align-middle mb-0">
+                    <thead><tr><th>Subject</th><th>Credits</th><th>Grade</th><th class="no-print">Actions</th></tr></thead>
+                    <tbody>
+                    {% for s in sem.rows %}
+                    <tr><td class="fw-semibold">{{ s.name }}</td><td>{{ s.credits }}</td><td><span class="badge text-bg-light border">{{ s.grade }}</span></td>
+                        <td class="no-print">
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'edit' s.pk %}">Edit</a>
+                            <form class="d-inline" method="post" action="{% url 'delete' s.pk %}" onsubmit="return confirm('Delete this subject?')">{% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% empty %}
+        <section class="gp-card p-4 text-center mb-4">
+            <h2 class="h5">No subjects yet</h2>
+            <p class="gp-muted mb-0">Add your first subject or import a CSV to see your progress.</p>
+        </section>
+        {% endfor %}
+    </div>
 
-<section class="no-print d-flex flex-wrap gap-2">
-<button class="btn btn-outline-secondary" onclick="print()">Print or save as PDF</button>
-<a class="btn btn-outline-secondary" href="{% url 'export' %}">Export CSV</a>
-<form method="post" action="{% url 'import' %}" enctype="multipart/form-data" class="d-flex gap-2">{% csrf_token %}
-<input type="file" name="file" accept=".csv" required class="form-control"><button class="btn btn-outline-secondary">Import CSV</button></form></section>
+    <div class="col-lg-4">
+        <section class="gp-card p-3 p-md-4 mb-4 no-print">
+            <h2 class="h4">{% if editing %}Edit subject{% else %}Add subject{% endif %}</h2>
+            <form method="post">{% csrf_token %}
+                {{ form.non_field_errors }}
+                {% for f in form %}
+                <div class="mb-3">{{ f.label_tag }} {{ f }}{{ f.errors }}</div>
+                {% endfor %}
+                <button class="btn btn-primary w-100 rounded-pill">Save subject</button>
+            </form>
+        </section>
+
+        <section class="gp-card p-3 p-md-4 mb-4 no-print">
+            <h2 class="h4">CGPA to percentage</h2>
+            <p class="gp-muted small">Choose the formula used by your university.</p>
+            <form method="get">
+                {% for f in converter %}
+                <div class="mb-3">{{ f.label_tag }} {{ f }}{{ f.errors }}</div>
+                {% endfor %}
+                <button class="btn btn-outline-primary w-100 rounded-pill">Convert</button>
+            </form>
+            {% if converted_percentage is not None %}
+            <div class="alert alert-success mt-3 mb-0 text-center">
+                <div class="small">Equivalent percentage</div>
+                <div class="fs-2 fw-bold">{{ converted_percentage }}%</div>
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="gp-card p-3 p-md-4 mb-4 no-print">
+            <h2 class="h4">Target planner</h2>
+            <form method="get">
+                {% for f in target %}
+                <div class="mb-3">{{ f.label_tag }} {{ f }}{{ f.errors }}</div>
+                {% endfor %}
+                <button class="btn btn-outline-primary w-100 rounded-pill">Calculate</button>
+            </form>
+            {% if needed is not None %}
+            <p class="mt-3 mb-0">
+                {% if needed > 10 %}Not reachable: you would need {{ needed }}.
+                {% elif needed <= 0 %}You already have enough points for this target.
+                {% else %}Average at least <strong>{{ needed }}</strong> SGPA over the remaining credits.{% endif %}
+            </p>
+            {% endif %}
+        </section>
+
+        <section class="gp-card p-3 p-md-4 no-print">
+            <h2 class="h4">Data tools</h2>
+            <div class="d-grid gap-2">
+                <button class="btn btn-outline-secondary" onclick="print()">Print or save PDF</button>
+                <a class="btn btn-outline-secondary" href="{% url 'export' %}">Export CSV</a>
+            </div>
+            <form method="post" action="{% url 'import' %}" enctype="multipart/form-data" class="mt-3">
+                {% csrf_token %}
+                <label class="form-label">Import CSV</label>
+                <input type="file" name="file" accept=".csv" required class="form-control mb-2">
+                <button class="btn btn-secondary w-100 rounded-pill">Upload</button>
+            </form>
+        </section>
+    </div>
+</div>
 
 {{ chart|json_script:"chart-data" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script>
 const d = JSON.parse(document.getElementById("chart-data").textContent);
 new Chart("trend", {type:"line", data:{labels:d.number.map(n=>"Sem "+n),
-  datasets:[{label:"SGPA",data:d.sgpa},{label:"CGPA",data:d.cgpa}]},
-  options:{scales:{y:{min:0,max:10}}}});
-</script>{% endblock %}
+  datasets:[
+    {label:"SGPA",data:d.sgpa,borderColor:"#5b5bd6",backgroundColor:"rgba(91,91,214,.12)",tension:.35,fill:true},
+    {label:"CGPA",data:d.cgpa,borderColor:"#25b8a8",tension:.35}
+  ]}, options:{responsive:true,scales:{y:{min:0,max:10}},plugins:{legend:{position:"bottom"}}}});
+</script>
+{% endblock %}

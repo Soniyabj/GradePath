@@ -7,9 +7,9 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
-from .forms import SubjectForm, TargetForm
+from .forms import PercentageConverterForm, SubjectForm, TargetForm
 from .models import Subject
-from .services import required_sgpa, summary
+from .services import cgpa_to_percentage, required_sgpa, summary
 
 def register(request):
     form = UserCreationForm(request.POST or None)
@@ -33,9 +33,17 @@ def dashboard(request, pk=None):
     needed = None
     if target.is_valid():
         needed = required_sgpa(subjects, **target.cleaned_data)
+    converter = PercentageConverterForm(request.GET if "convert_cgpa" in request.GET else None)
+    converted_percentage = None
+    if converter.is_valid():
+        converted_percentage = cgpa_to_percentage(
+            converter.cleaned_data["convert_cgpa"],
+            converter.cleaned_data["percentage_offset"],
+        )
     chart = {k: [s[k] for s in data["semesters"]] for k in ("number", "sgpa", "cgpa")}
     return render(request, "dashboard.html", {**data, "form": form, "target": target,
-                  "needed": needed, "chart": chart, "editing": pk})
+                  "needed": needed, "converter": converter,
+                  "converted_percentage": converted_percentage, "chart": chart, "editing": pk})
 
 @login_required
 @require_POST
